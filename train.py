@@ -1,64 +1,42 @@
-import os
+from model import model, tokenizer
+from datasets import load_dataset
+from trl import SFTTrainer
+from transformers import TrainingArguments
 import torch
-#pip install --no-deps "unsloth[colab-new] @ git+https://github.com/unslothai/unsloth.git"
-#pip install --no-deps xformers "triton>=3.0.0" bitsandbytes accelerate peft trl unsloth_zoo
 
-from unsloth import FastLanguageModel
-import gc
+print("📥 Carregando o Dataset de Correções Validadas...")
+# NOTA: Antes de rodar isso, certifique-se de que a Fetin gerou um dataset final
+# onde a "correcao_humana_codigo" substituiu a resposta do assistente (nós faremos esse filtro juntos depois).
+dataset = load_dataset("json", data_files="seu_dataset_final_validado.jsonl", split="train")
 
-os.environ["CUDA_VISIBLE_DEVICES"] = "0"
+print("🚀 Iniciando Treinamento Pesado para a RTX...")
 
-# Variáveis globais para podermos resetar o modelo de qualquer lugar
-model = None
-tokenizer = None
-MODO_ATUAL = None
+trainer = SFTTrainer(
+    model = model,
+    tokenizer = tokenizer,
+    train_dataset = dataset,
+    dataset_text_field = "text",
+    max_seq_length = 4096,
+    dataset_num_proc = 4, # Usa múltiplos núcleos do CPU
+    args = TrainingArguments(
+        output_dir = "agent_charles_checkpoints",
+        per_device_train_batch_size = 4,   # Mais pesado, exige mais VRAM
+        gradient_accumulation_steps = 4,   # Multiplicador de lote virtual
+        num_train_epochs = 3,              # Lê o dataset inteiro 3 vezes
+        learning_rate = 2e-4,
+        fp16 = False,
+        bf16 = True,                       # Aceleração nativa da série RTX 4000/5000
+        logging_steps = 5,
+        optim = "adamw_8bit",              # Otimizador de memória
+        weight_decay = 0.01,
+        seed = 3407,
+    ),
+)
 
-def carregar_modelo_no_modo(modo_precisao):
-    global model, tokenizer, MODO_ATUAL
+trainer.train()
 
-    # 1. Se já existir um modelo na memória, deleta e limpa a GPU
-    if model is not None:
-        print(f"Descarregando o modo {MODO_ATUAL} da memória de vídeo...")
-        del model
-        del tokenizer
-        gc.collect()
-        torch.cuda.empty_cache() # Esvazia o lixo acumulado na VRAM
-
-    MODO_ATUAL = modo_precisao.upper()
-    max_seq_length = 4096
-    model_name = "unsloth/Qwen2.5-Coder-7B-Instruct"
-
-    # 2. Configura a quantização dinamicamente baseado no comando
-    if MODO_ATUAL == "Q4":
-        load_in_4bit = True
-        print("Carregando Qwen em Modo Q4 (Ideal para PCs Comuns)")
-    elif MODO_ATUAL == "Q8":
-        load_in_4bit = False # O Unsloth gerencia o carregamento de precisões maiores
-        print("Carregando Qwen em Modo Q8 (Equilíbrio Técnico)")
-    else:
-        load_in_4bit = False
-        print("Carregando Qwen em Modo NATIVA (FP16 - Força Máxima)")
-
-    # 3. Carrega o novo modelo solicitado pelo usuário
-    model, tokenizer = FastLanguageModel.from_pretrained(
-        model_name = model_name,
-        max_seq_length = max_seq_length,
-        dtype = torch.bfloat16,
-        load_in_4bit = load_in_4bit,
-    )
-
-    # 4. Re-acopla as camadas de Fine-Tuning (LoRA) para garantir que ele continue treinável
-    model = FastLanguageModel.get_peft_model(
-        model,
-        r = 32,
-        target_modules = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
-        lora_alpha = 32,
-        lora_dropout = 0,
-        bias = "none",
-        use_gradient_checkpointing = "unsloth",
-        random_state = 3407
-    )
-    print(f"Concluído! O sistema agora está operando em modo: {MODO_ATUAL}\n")
-
-# Inicializa o modelo por padrão no modo mais leve (Q4) para economizar recursos
-carregar_modelo_no_modo("Q4")
+print("💾 Salvando o Cérebro Atualizado do Agent Charles...")
+# ISSO garante que a pasta de pesos será criada no final, ao contrário do Colab anterior
+model.save_pretrained("agent_charles_final_model")
+tokenizer.save_pretrained("agent_charles_final_model")
+print("✅ Treinamento Concluído com Sucesso e Modelo Salvo!")
