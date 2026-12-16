@@ -1460,3 +1460,59 @@ public class ResourceCollector : MonoBehaviour
         if (Input.GetMouseButtonDown(0))
         {
             Ray ray = Camera.main.ScreenPointToRay(Input
+
+================================================================================
+DATA: 25/07/2026 10:34:28
+
+CONTEXTO: Metacare Land - Jogo de Construção
+
+USUÁRIO:
+Gere um script básico para instanciar um Prefab na posição do mouse ao clicar.
+
+ASSISTENTE:
+using UnityEngine;
+
+public class Example : MonoBehaviour
+{
+    public GameObject prefabToInstantiate;
+
+    void OnMouseDown()
+    {
+        if (prefabToInstantiate != null)
+        {
+            GameObject newInstance = Instantiate(prefabToInstantiate);
+            newInstance.transform.position = Camera.main.ScreenToWorldPoint(Input.mousePosition);
+        }
+    }
+}
+
+================================================================================
+DATA: 25/07/2026 10:41:32
+
+CONTEXTO: Metacare Land - Jogo de Construção
+
+USUÁRIO:
+Gere um script básico para instanciar um Player na posição do Prefab 'Start Point'.
+
+ASSISTENTE:
+using UnityEngine;
+using UnityEditor;
+
+public class SpawnPointExample : MonoBehaviour
+{
+    //... (other variables and functions)
+
+    public GameObject prefabToSpawn;
+
+    void Start()
+    {
+        // Instantiate the prefab at the start point's position
+        if (prefabToSpawn != null)
+        {
+            GameObject newPrefab = Instantiate(prefabToSpawn);
+            newPrefab.transform.position = startPoint.transform.position;
+        }
+    }
+
+    //... (rest of the code)
+}

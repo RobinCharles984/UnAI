@@ -3,6 +3,10 @@ from unsloth import FastLanguageModel
 from unsloth.chat_templates import get_chat_template
 import json
 from datetime import datetime
+import os
+
+os.environ["TRANSFORMERS_OFFLINE"] = "1"
+os.environ["HF_DATASETS_OFFLINE"] = "1"
 
 tokenizer = get_chat_template(tokenizer, chat_template = "qwen-2.5")
 
@@ -74,6 +78,6 @@ def conversar_com_charles(prompt, contexto_unity=""):
 # --- Teste de Execução ---
 if __name__ == "__main__":
     conversar_com_charles(
-        prompt="Gere um script básico para instanciar um Prefab na posição do mouse ao clicar.",
+        prompt="Gere um script básico para instanciar um Player na posição do Prefab 'Start Point'.",
         contexto_unity="Metacare Land - Jogo de Construção"
     )
